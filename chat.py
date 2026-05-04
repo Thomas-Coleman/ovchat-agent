@@ -3,7 +3,6 @@ import sys
 
 from agent.config import load_config
 from agent.sessions import SessionManager
-from agent.graph import build_graph
 
 DEFAULT_CONFIG = "config.yaml"
 
@@ -73,6 +72,7 @@ def main():
         cmd_list(manager)
         return
 
+    from agent.graph import build_graph
     print("Loading model and connecting to vault...")
     graph = build_graph(config)
 

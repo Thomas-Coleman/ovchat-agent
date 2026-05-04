@@ -2,7 +2,6 @@ import sqlite3
 from langchain_ollama import ChatOllama
 from langgraph.prebuilt import create_react_agent
 from langgraph.checkpoint.sqlite import SqliteSaver
-from sentence_transformers import SentenceTransformer
 import chromadb
 
 from agent.config import AgentConfig
@@ -19,6 +18,7 @@ When answering questions:
 
 
 def build_graph(config: AgentConfig):
+    from sentence_transformers import SentenceTransformer
     embedding_model = SentenceTransformer(config.embedding.model, trust_remote_code=True)
 
     chroma_client = chromadb.PersistentClient(path=config.chromadb.path)
