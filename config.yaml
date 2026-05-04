@@ -1,0 +1,23 @@
+llm:
+  provider: ollama
+  model: gemma3:latest
+  base_url: http://localhost:11434
+  temperature: 0.0
+
+embedding:
+  model: nomic-ai/nomic-embed-text-v1.5
+
+vault:
+  path: /Users/tomcoleman/Documents/Obsidian/Tom's Obsidian Notes
+
+chromadb:
+  path: ./chroma_db
+  collection: obsidian_vault
+
+sessions:
+  db_path: ./sessions.db
+  checkpoints_db_path: ./checkpoints.db
+
+retrieval:
+  default_n_results: 5
+  max_hops: 3
