@@ -1,6 +1,7 @@
 from pathlib import Path
 import sys
 import gc
+import time
 import frontmatter
 import re
 from sentence_transformers import SentenceTransformer
@@ -150,7 +151,7 @@ class ObsidianEmbeddingPipeline:
         )
         return hashlib.md5(key.encode()).hexdigest()
     
-    def build_index(self):
+    def build_index(self, watermark_path: Path | None = None):
         for note_path in self.iter_notes():
             print(f"Processing: {note_path.name}")
             note = self.parse_note(note_path)
@@ -162,16 +163,75 @@ class ObsidianEmbeddingPipeline:
             self.upsert_chunks(chunks)
             del chunks
             gc.collect()
+        if watermark_path:
+            watermark_path.write_text(str(time.time()))
         print("Done.")
 
-MODEL = SentenceTransformer("nomic-ai/nomic-embed-text-v1.5", trust_remote_code=True)
+    def _delete_removed_notes(self):
+        result = self.chroma_collection.get(include=["metadatas"])
+        if not result["ids"]:
+            return
+        indexed_paths = {m["path"] for m in result["metadatas"]}
+        current_paths = {str(p.relative_to(self.vault_path)) for p in self.iter_notes()}
+        removed = indexed_paths - current_paths
+        for path in removed:
+            stale = self.chroma_collection.get(where={"path": path}, include=[])
+            if stale["ids"]:
+                self.chroma_collection.delete(ids=stale["ids"])
+                print(f"  Removed {len(stale['ids'])} chunk(s) for deleted note: {path}")
+
+    def incremental_run(self, watermark_path: Path):
+        last_run = 0.0
+        if watermark_path.exists():
+            try:
+                last_run = float(watermark_path.read_text().strip())
+            except ValueError:
+                pass
+
+        run_start = time.time()
+        changed = 0
+        for note_path in self.iter_notes():
+            if note_path.stat().st_mtime > last_run:
+                print(f"Updating: {note_path.name}")
+                note = self.parse_note(note_path)
+                chunks = self.chunk_note(note)
+                chunks = self.embed_chunks(chunks)
+                self.upsert_chunks(chunks)
+                del chunks
+                gc.collect()
+                changed += 1
+
+        print(f"Updated {changed} note(s).")
+        self._delete_removed_notes()
+        watermark_path.write_text(str(run_start))
+        print(f"Watermark updated to {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(run_start))}.")
+
 EXCLUDED = {".obsidian", ".smart-env", ".trash"}
-VAULT_PATH = Path("/Users/tomcoleman/Documents/Obsidian/Tom's Obsidian Notes")
-CHROMADB_PATH = "./chroma_db"
+WATERMARK_PATH = Path("./pipeline_last_run")
 
 def main():
-    pipeline = ObsidianEmbeddingPipeline(vault_path=VAULT_PATH, model=MODEL, excluded=EXCLUDED, chromadb_path=CHROMADB_PATH )
-    pipeline.build_index()
+    import argparse
+    from agent.config import load_config
+
+    parser = argparse.ArgumentParser(description="Embed Obsidian vault into ChromaDB")
+    parser.add_argument("--config", default="config.yaml", help="Path to config.yaml")
+    args = parser.parse_args()
+
+    config = load_config(args.config)
+    model = SentenceTransformer(config.embedding.model, trust_remote_code=True)
+
+    pipeline = ObsidianEmbeddingPipeline(
+        vault_path=Path(config.vault.path),
+        model=model,
+        excluded=EXCLUDED,
+        chromadb_path=config.chromadb.path,
+    )
+    if WATERMARK_PATH.exists():
+        print("Watermark found — running incremental update.")
+        pipeline.incremental_run(WATERMARK_PATH)
+    else:
+        print("No watermark — running full index build.")
+        pipeline.build_index(watermark_path=WATERMARK_PATH)
 
 if __name__ == "__main__":
     main()

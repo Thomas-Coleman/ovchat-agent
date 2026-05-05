@@ -1,7 +1,39 @@
+# Virtual environment
 .venv/
-chroma_db/
-*.db
+
+# Python cache
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
 *.egg-info/
+.pytest_cache/
+
+# Generated / runtime data
+chroma_db/
+*.db
+*.db-shm
+*.db-wal
+pipeline_last_run
+logs/
+
+# Local config overrides (contain personal paths)
+config.local.yaml
+.local/
+
+# Editor swap files
+*.swp
+*.swo
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Internal planning docs
+docs/superpowers/
+
+# macOS
 .DS_Store
+
+# Environment files
+.env
+.env.*

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>local.ovchat.pipeline</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/path/to/ovchat_agent/.venv/bin/python</string>
+        <string>/path/to/ovchat_agent/obsidian_embedding_pipeline.py</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>/path/to/ovchat_agent</string>
+
+    <!-- Run every 2 hours; if the Mac was asleep when the interval fired, launchd
+         will run the job as soon as it wakes. -->
+    <key>StartInterval</key>
+    <integer>7200</integer>
+
+    <!-- Set to true to run once immediately on launchctl load -->
+    <key>RunAtLoad</key>
+    <false/>
+
+    <key>StandardOutPath</key>
+    <string>/path/to/ovchat_agent/logs/pipeline.log</string>
+
+    <key>StandardErrorPath</key>
+    <string>/path/to/ovchat_agent/logs/pipeline_error.log</string>
+</dict>
+</plist>

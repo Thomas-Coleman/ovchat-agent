@@ -8,7 +8,7 @@ embedding:
   model: nomic-ai/nomic-embed-text-v1.5
 
 vault:
-  path: /Users/tomcoleman/Documents/Obsidian/Tom's Obsidian Notes
+  path: /path/to/your/obsidian/vault
 
 chromadb:
   path: ./chroma_db
