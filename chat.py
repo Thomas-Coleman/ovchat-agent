@@ -1,8 +1,36 @@
 import argparse
+import re
 import sys
+from pathlib import Path
+from urllib.parse import quote
 
 from agent.config import load_config
 from agent.sessions import SessionManager
+
+
+def _obsidian_link(display: str, vault_name: str, file: str) -> str:
+    """Wrap display text with an OSC 8 terminal hyperlink opening file in Obsidian."""
+    url = f"obsidian://open?vault={quote(vault_name)}&file={quote(file)}"
+    return f"\033]8;;{url}\033\\{display}\033]8;;\033\\"
+
+
+# Matches [[Wiki Link]] style references the LLM produces
+_WIKI_LINK_RE = re.compile(r"\[\[([^\]\n]+)\]\]")
+
+# Matches vault-relative paths ending in .md, e.g. "Folder/Note Name.md" or "Note.md"
+_MD_PATH_RE = re.compile(r"(?<![`\w/])((?:[\w][^<>\n\"']*?/)*[\w][^<>\n\"']*?\.md)(?![\w/])")
+
+
+def linkify(text: str, vault_name: str) -> str:
+    """Replace [[wiki links]] and bare .md paths with clickable Obsidian URIs."""
+    text = _WIKI_LINK_RE.sub(
+        lambda m: _obsidian_link(f"[[{m.group(1)}]]", vault_name, m.group(1)), text
+    )
+    text = _MD_PATH_RE.sub(
+        lambda m: _obsidian_link(m.group(1), vault_name, m.group(1)), text
+    )
+    return text
+
 
 DEFAULT_CONFIG = "config.yaml"
 
@@ -20,7 +48,7 @@ def cmd_list(manager: SessionManager) -> None:
         print(f"{s.id:<38}  {created:<19}  {preview}")
 
 
-def cmd_chat(session_id: str, manager: SessionManager, graph) -> None:
+def cmd_chat(session_id: str, manager: SessionManager, graph, vault_name: str = "") -> None:
     thread_config = {"configurable": {"thread_id": session_id}}
     is_first_message = manager.get_session(session_id).preview is None
 
@@ -53,7 +81,8 @@ def cmd_chat(session_id: str, manager: SessionManager, graph) -> None:
             None,
         )
         if last_ai:
-            print(f"Assistant: {last_ai.content}\n")
+            content = linkify(last_ai.content, vault_name) if vault_name else last_ai.content
+            print(f"Assistant: {content}\n")
         else:
             print("Assistant: (no response)\n")
 
@@ -67,6 +96,7 @@ def main():
 
     config = load_config(args.config)
     manager = SessionManager(config.sessions.db_path)
+    vault_name = Path(config.vault.path).name
 
     if args.list:
         cmd_list(manager)
@@ -86,7 +116,7 @@ def main():
         session_id = session.id
         print(f"New session: {session_id}\n")
 
-    cmd_chat(session_id, manager, graph)
+    cmd_chat(session_id, manager, graph, vault_name)
 
 
 if __name__ == "__main__":
